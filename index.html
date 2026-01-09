@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>烘焙英語連連看 - 闖關版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #fdf6e3;
+        }
+        .match-card {
+            transition: all 0.2s;
+            cursor: pointer;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .match-card:active {
+            transform: scale(0.95);
+        }
+        .selected {
+            background-color: #f59e0b !important;
+            color: white !important;
+            border-color: #d97706 !important;
+        }
+        .matched {
+            background-color: #10b981 !important;
+            color: white !important;
+            cursor: default;
+            opacity: 0.4;
+        }
+        .hidden { display: none; }
+        .level-badge {
+            background: #92400e;
+            color: white;
+            padding: 2px 12px;
+            border-radius: 999px;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <!-- 開始畫面 -->
+    <div id="start-screen" class="max-w-md mx-auto bg-white p-8 rounded-2xl shadow-xl text-center">
+        <h1 class="text-3xl font-bold text-amber-800 mb-2">🍞 烘焙英語連連看</h1>
+        <p class="text-amber-600 font-bold mb-6">單字闖關大挑戰</p>
+        <div class="text-left bg-amber-50 p-4 rounded-lg mb-6 text-sm text-amber-900">
+            <p>🎯 規則說明：</p>
+            <ul class="list-disc ml-5">
+                <li>共 5 個關卡，每關 10 個單字。</li>
+                <li>點擊英文單字可聽發音。</li>
+                <li>全對即可進入下一關。</li>
+            </ul>
+        </div>
+        <input type="text" id="student-name" placeholder="輸入學生姓名" class="w-full p-3 border-2 border-amber-200 rounded-lg mb-4 focus:outline-none focus:border-amber-500 text-lg text-center">
+        <button onclick="startGame()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3 rounded-lg shadow-lg transition duration-300">
+            開始挑戰
+        </button>
+    </div>
+
+    <!-- 遊戲畫面 -->
+    <div id="game-screen" class="hidden max-w-4xl mx-auto">
+        <div class="flex flex-wrap justify-between items-center mb-6 bg-amber-100 p-4 rounded-xl shadow-inner gap-4">
+            <div class="flex items-center gap-3">
+                <span id="level-indicator" class="level-badge">Level 1/5</span>
+                <div class="text-lg font-bold text-amber-900"><span id="display-name"></span></div>
+            </div>
+            <div class="text-lg font-bold text-amber-900">總分：<span id="total-score">0</span> / 50</div>
+            <div id="timer" class="text-lg font-mono font-bold text-amber-700">00:00</div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 md:gap-8">
+            <!-- 英文列 -->
+            <div id="english-column" class="space-y-2">
+                <h2 class="text-lg font-bold text-center text-amber-800 mb-2">English</h2>
+            </div>
+            <!-- 中文列 -->
+            <div id="chinese-column" class="space-y-2">
+                <h2 class="text-lg font-bold text-center text-amber-800 mb-2">中文解釋</h2>
+            </div>
+        </div>
+    </div>
+
+    <!-- 過關畫面 -->
+    <div id="level-complete-screen" class="hidden max-w-md mx-auto bg-white p-8 rounded-2xl shadow-xl text-center">
+        <h2 class="text-3xl font-bold text-green-600 mb-4">太棒了！</h2>
+        <p class="text-gray-600 mb-6">恭喜完成第 <span id="completed-level"></span> 關</p>
+        <button onclick="nextLevel()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg shadow-lg">
+            進入下一關
+        </button>
+    </div>
+
+    <!-- 最終結算畫面 -->
+    <div id="result-screen" class="hidden max-w-md mx-auto bg-white p-8 rounded-2xl shadow-xl text-center">
+        <div id="capture-area" class="p-6 border-4 border-amber-500 rounded-xl bg-white">
+            <h2 class="text-2xl font-bold text-amber-800 mb-2">🎓 挑戰成功！</h2>
+            <div id="final-name" class="text-xl mb-2 font-bold"></div>
+            <div id="final-score" class="text-5xl font-black text-green-600 my-4">50 / 50</div>
+            <p id="final-time" class="text-gray-500 mb-4"></p>
+            <p class="text-sm text-gray-400">測驗日期：<span id="current-date"></span></p>
+        </div>
+        <p class="mt-6 text-red-500 font-bold">請截圖傳給老師登記</p>
+        <button onclick="location.reload()" class="mt-4 text-amber-600 underline">重新挑戰</button>
+    </div>
+
+    <script>
+        const allWords = [
+            // Level 1: 麵包與西點
+            {en: "loaf", zh: "一條 (麵包)", lv: 1}, {en: "whole wheat", zh: "全麥", lv: 1}, {en: "sourdough", zh: "酸種麵包", lv: 1},
+            {en: "gluten-free", zh: "無麩質", lv: 1}, {en: "pastry", zh: "西點 / 油酥點心", lv: 1}, {en: "biscuits", zh: "餅乾", lv: 1},
+            {en: "brownies", zh: "布朗尼", lv: 1}, {en: "cheesecake", zh: "起司蛋糕", lv: 1}, {en: "apple pie", zh: "蘋果派", lv: 1},
+            {en: "cupcake", zh: "杯子蛋糕", lv: 1},
+            // Level 2: 更多產品與水果
+            {en: "apple crumble", zh: "蘋果酥餅", lv: 2}, {en: "sandwiches", zh: "三明治", lv: 2}, {en: "rolls", zh: "麵包捲 / 餐包", lv: 2},
+            {en: "multigrain", zh: "多穀物", lv: 2}, {en: "strawberry", zh: "草莓", lv: 2}, {en: "raspberry", zh: "覆盆子", lv: 2},
+            {en: "melon", zh: "甜瓜", lv: 2}, {en: "pineapple", zh: "鳳梨", lv: 2}, {en: "banana", zh: "香蕉", lv: 2},
+            {en: "raisins", zh: "葡萄乾", lv: 2},
+            // Level 3: 食材與蔬果
+            {en: "spinach", zh: "菠菜", lv: 3}, {en: "broccoli", zh: "青花菜", lv: 3}, {en: "celery", zh: "芹菜", lv: 3},
+            {en: "beetroot", zh: "甜菜根", lv: 3}, {en: "hummus", zh: "鷹嘴豆泥", lv: 3}, {en: "crushed ice", zh: "碎冰", lv: 3},
+            {en: "coffee", zh: "咖啡", lv: 3}, {en: "espresso", zh: "義式濃縮咖啡", lv: 3}, {en: "juice", zh: "果汁", lv: 3},
+            {en: "smoothie", zh: "果昔 / 冰沙", lv: 3},
+            // Level 4: 飲料、設備與餐具
+            {en: "milkshake", zh: "奶昔", lv: 4}, {en: "blender", zh: "攪拌機 / 果汁機", lv: 4}, {en: "espresso machine", zh: "義式咖啡機", lv: 4},
+            {en: "shakes", zh: "奶昔 (shakes)", lv: 4}, {en: "plate", zh: "盤子", lv: 4}, {en: "saucer", zh: "杯托碟", lv: 4},
+            {en: "teaspoon", zh: "茶匙", lv: 4}, {en: "glass", zh: "玻璃杯", lv: 4}, {en: "cup", zh: "杯子", lv: 4},
+            {en: "takeaway", zh: "外帶", lv: 4},
+            // Level 5: 動作與描述
+            {en: "sliced", zh: "切片的", lv: 5}, {en: "fresh", zh: "新鮮的", lv: 5}, {en: "baked", zh: "烘烤的", lv: 5},
+            {en: "receipt", zh: "收據", lv: 5}, {en: "recommend", zh: "推薦", lv: 5}, {en: "selection", zh: "品項選擇", lv: 5},
+            {en: "top", zh: "頂部", lv: 5}, {en: "inside", zh: "裡面", lv: 5}, {en: "busy", zh: "忙碌的", lv: 5},
+            {en: "try", zh: "嘗試 / 品嚐", lv: 5}
+        ];
+
+        let currentLevel = 1;
+        let selectedEn = null;
+        let selectedZh = null;
+        let levelMatches = 0;
+        let totalScore = 0;
+        let seconds = 0;
+        let timerInterval;
+
+        function speak(text) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.85;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function shuffle(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+
+        function startGame() {
+            const name = document.getElementById('student-name').value;
+            if (!name) {
+                alert("請先輸入姓名！");
+                return;
+            }
+            document.getElementById('display-name').innerText = name;
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            
+            loadLevel(currentLevel);
+            startTimer();
+        }
+
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                seconds++;
+                const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+                const secs = (seconds % 60).toString().padStart(2, '0');
+                document.getElementById('timer').innerText = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function loadLevel(lv) {
+            levelMatches = 0;
+            selectedEn = null;
+            selectedZh = null;
+            document.getElementById('level-indicator').innerText = `Level ${lv}/5`;
+            
+            const enCol = document.getElementById('english-column');
+            const zhCol = document.getElementById('chinese-column');
+            
+            // 清空舊卡片（保留標題）
+            while(enCol.children.length > 1) enCol.removeChild(enCol.lastChild);
+            while(zhCol.children.length > 1) zhCol.removeChild(zhCol.lastChild);
+
+            const lvWords = allWords.filter(w => w.lv === lv);
+            const shuffledEn = shuffle([...lvWords]);
+            const shuffledZh = shuffle([...lvWords]);
+
+            shuffledEn.forEach(item => {
+                const div = createCard(item.en, true);
+                enCol.appendChild(div);
+            });
+
+            shuffledZh.forEach(item => {
+                const div = createCard(item.zh, false);
+                zhCol.appendChild(div);
+            });
+        }
+
+        function createCard(text, isEnglish) {
+            const div = document.createElement('div');
+            div.className = "match-card bg-white border-2 border-amber-200 p-2 rounded-lg text-center shadow-sm font-bold text-amber-900 text-sm md:text-base";
+            div.innerText = text;
+            div.onclick = () => {
+                if (div.classList.contains('matched')) return;
+                
+                if (isEnglish) {
+                    speak(text);
+                    if (selectedEn) selectedEn.classList.remove('selected');
+                    selectedEn = div;
+                } else {
+                    if (selectedZh) selectedZh.classList.remove('selected');
+                    selectedZh = div;
+                }
+                div.classList.add('selected');
+                checkMatch();
+            };
+            return div;
+        }
+
+        function checkMatch() {
+            if (selectedEn && selectedZh) {
+                const enVal = selectedEn.innerText;
+                const zhVal = selectedZh.innerText;
+                const word = allWords.find(w => w.en === enVal);
+
+                if (word.zh === zhVal) {
+                    selectedEn.classList.replace('selected', 'matched');
+                    selectedZh.classList.replace('selected', 'matched');
+                    levelMatches++;
+                    totalScore++;
+                    document.getElementById('total-score').innerText = totalScore;
+                    selectedEn = null;
+                    selectedZh = null;
+
+                    if (levelMatches === 10) {
+                        setTimeout(handleLevelComplete, 500);
+                    }
+                } else {
+                    const e = selectedEn;
+                    const z = selectedZh;
+                    setTimeout(() => {
+                        e.classList.remove('selected');
+                        z.classList.remove('selected');
+                    }, 400);
+                    selectedEn = null;
+                    selectedZh = null;
+                }
+            }
+        }
+
+        function handleLevelComplete() {
+            if (currentLevel < 5) {
+                document.getElementById('game-screen').classList.add('hidden');
+                document.getElementById('completed-level').innerText = currentLevel;
+                document.getElementById('level-complete-screen').classList.remove('hidden');
+            } else {
+                endGame();
+            }
+        }
+
+        function nextLevel() {
+            currentLevel++;
+            document.getElementById('level-complete-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            loadLevel(currentLevel);
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            
+            document.getElementById('final-name').innerText = "學生姓名：" + document.getElementById('student-name').value;
+            document.getElementById('final-time').innerText = "完成時間：" + document.getElementById('timer').innerText;
+            document.getElementById('current-date').innerText = new Date().toLocaleString();
+        }
+    </script>
+</body>
+</html>
